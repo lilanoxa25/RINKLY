@@ -1,0 +1,354 @@
+// RINKLY — схема базы данных (PostgreSQL + Prisma)
+// Все сущности изолированы по clubId. Пользователь получает доступ к клубу
+// только через Membership, роль в клубе определяет права.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  COACH
+  PLAYER
+}
+
+enum MembershipStatus {
+  ACTIVE
+  INVITED
+  SUSPENDED
+}
+
+enum TeamCategory {
+  ADULT
+  U18
+  U16
+  U14
+  U12
+  U10
+  YOUTH
+}
+
+enum PlayerPosition {
+  GOALIE
+  DEFENSE
+  FORWARD
+}
+
+enum Handedness {
+  LEFT
+  RIGHT
+}
+
+enum PlayerStatus {
+  ACTIVE
+  INJURED
+  INACTIVE
+}
+
+enum MatchStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  EXCUSED
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id                  String      @id @default(cuid())
+  email               String      @unique
+  passwordHash        String
+  firstName           String
+  lastName            String
+  avatarUrl           String?
+  phone               String?
+  emailVerified       Boolean     @default(false)
+  passwordResetToken  String?     @unique
+  passwordResetExpires DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  memberships   Membership[]
+  playerProfile Player?
+  coachProfile  Coach?
+  notifications Notification[]
+  activities    ActivityLog[]
+
+  @@index([email])
+}
+
+model Club {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  city        String?
+  logoUrl     String?
+  foundedYear Int?
+  description String?
+  primaryColor String  @default("#4CC2FF")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  memberships  Membership[]
+  teams        Team[]
+  players      Player[]
+  coaches      Coach[]
+  trainings    Training[]
+  matches      Match[]
+  statistics   PlayerStatistics[]
+  transactions FinancialTransaction[]
+  notifications Notification[]
+  activities   ActivityLog[]
+
+  @@index([slug])
+}
+
+model Membership {
+  id        String           @id @default(cuid())
+  userId    String
+  clubId    String
+  role      Role
+  status    MembershipStatus @default(ACTIVE)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, clubId])
+  @@index([clubId, role])
+}
+
+model Team {
+  id        String       @id @default(cuid())
+  clubId    String
+  name      String
+  category  TeamCategory @default(ADULT)
+  ageGroup  String?
+  season    String
+  color     String?
+  logoUrl   String?
+  coachId   String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  club      Club       @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  coach     Coach?     @relation(fields: [coachId], references: [id], onDelete: SetNull)
+  players   Player[]
+  trainings Training[]
+  matches   Match[]
+
+  @@index([clubId])
+  @@index([coachId])
+}
+
+model Player {
+  id           String         @id @default(cuid())
+  clubId       String
+  teamId       String?
+  userId       String?        @unique
+  firstName    String
+  lastName     String
+  photoUrl     String?
+  birthDate    DateTime
+  jerseyNumber Int?
+  position     PlayerPosition
+  status       PlayerStatus   @default(ACTIVE)
+  heightCm     Int?
+  weightKg     Int?
+  shoots       Handedness?
+  nationality  String?
+  bio          String?
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  club       Club               @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team       Team?              @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  user       User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  statistics PlayerStatistics[]
+  attendance Attendance[]
+
+  @@unique([teamId, jerseyNumber])
+  @@index([clubId])
+  @@index([teamId])
+  @@index([clubId, position])
+}
+
+model Coach {
+  id            String   @id @default(cuid())
+  clubId        String
+  userId        String?  @unique
+  firstName     String
+  lastName      String
+  email         String?
+  phone         String?
+  photoUrl      String?
+  specialization String?
+  licenseLevel  String?
+  experienceYears Int?
+  bio           String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  club      Club       @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user      User?      @relation(fields: [userId], references: [id], onDelete: SetNull)
+  teams     Team[]
+  trainings Training[]
+
+  @@index([clubId])
+}
+
+model Training {
+  id          String   @id @default(cuid())
+  clubId      String
+  teamId      String
+  coachId     String?
+  title       String
+  description String?
+  location    String
+  focus       String?
+  startsAt    DateTime
+  endsAt      DateTime
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  club       Club         @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team       Team         @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  coach      Coach?       @relation(fields: [coachId], references: [id], onDelete: SetNull)
+  attendance Attendance[]
+
+  @@index([clubId, startsAt])
+  @@index([teamId, startsAt])
+}
+
+model Attendance {
+  id         String           @id @default(cuid())
+  trainingId String
+  playerId   String
+  status     AttendanceStatus @default(PRESENT)
+  note       String?
+  markedById String?
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  training Training @relation(fields: [trainingId], references: [id], onDelete: Cascade)
+  player   Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+
+  @@unique([trainingId, playerId])
+  @@index([playerId])
+  @@index([trainingId])
+}
+
+model Match {
+  id        String      @id @default(cuid())
+  clubId    String
+  teamId    String
+  opponent  String
+  location  String
+  startsAt  DateTime
+  status    MatchStatus @default(SCHEDULED)
+  isHome    Boolean     @default(true)
+  homeScore Int         @default(0)
+  awayScore Int         @default(0)
+  notes     String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  club       Club               @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  team       Team               @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  statistics PlayerStatistics[]
+
+  @@index([clubId, startsAt])
+  @@index([teamId, status])
+}
+
+model PlayerStatistics {
+  id         String   @id @default(cuid())
+  clubId     String
+  playerId   String
+  matchId    String?
+  season     String
+  gamesPlayed Int     @default(0)
+  goals      Int      @default(0)
+  assists    Int      @default(0)
+  penaltyMinutes Int  @default(0)
+  plusMinus  Int      @default(0)
+  iceTimeMinutes Int  @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  club   Club   @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  player Player @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  match  Match? @relation(fields: [matchId], references: [id], onDelete: SetNull)
+
+  @@unique([playerId, matchId])
+  @@index([clubId, season])
+  @@index([playerId])
+}
+
+model FinancialTransaction {
+  id          String          @id @default(cuid())
+  clubId      String
+  type        TransactionType
+  category    String
+  amount      Decimal         @db.Decimal(12, 2)
+  description String?
+  occurredAt  DateTime        @default(now())
+  createdById String?
+  createdAt   DateTime        @default(now())
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+
+  @@index([clubId, occurredAt])
+  @@index([clubId, type])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  clubId    String
+  userId    String
+  title     String
+  message   String
+  type      String   @default("info")
+  link      String?
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  club Club @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read])
+  @@index([clubId, createdAt])
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  clubId    String
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  message   String?
+  createdAt DateTime @default(now())
+
+  club Club  @relation(fields: [clubId], references: [id], onDelete: Cascade)
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([clubId, createdAt])
+}

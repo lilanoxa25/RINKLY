@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "designing-frontend-interfaces": {
+      "commit": "3478280631435fcb9e2d85c5f053f8e8e64364b8",
+      "computedHash": "ad117694ceb33f6a98d18984bd5991ec8bd13f5f1f0a3d513de0f01be289728a",
+      "skillPath": "skills/designing-frontend-interfaces/SKILL.md",
+      "source": "osmontero/opencode-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

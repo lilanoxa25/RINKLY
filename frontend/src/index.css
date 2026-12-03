@@ -1,0 +1,172 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* RINKLY design tokens — app surface, premium sports tech */
+    --background: 212 33% 6%;
+    --foreground: 210 45% 94%;
+
+    --card: 212 30% 8%;
+    --card-foreground: 210 45% 94%;
+
+    --popover: 212 32% 9%;
+    --popover-foreground: 210 45% 94%;
+
+    --primary: 199 100% 65%;
+    --primary-foreground: 210 60% 7%;
+
+    --secondary: 212 26% 13%;
+    --secondary-foreground: 210 30% 88%;
+
+    --muted: 212 24% 12%;
+    --muted-foreground: 212 16% 62%;
+
+    --accent: 199 90% 62%;
+    --accent-foreground: 210 60% 7%;
+
+    --destructive: 0 84% 64%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 212 24% 16%;
+    --input: 212 24% 18%;
+    --ring: 199 100% 65%;
+
+    --surface: 212 28% 10%;
+    --surface-hi: 212 30% 13%;
+    --ink-soft: 212 18% 71%;
+    --ink-dim: 212 14% 48%;
+
+    --success: 155 69% 55%;
+    --warning: 38 90% 61%;
+
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  ::selection {
+    background: hsl(var(--primary) / 0.28);
+    color: hsl(var(--foreground));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  h1, h2, h3, h4 {
+    @apply font-display tracking-tight;
+  }
+
+  /* Скроллбар в тон интерфейсу */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 999px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--ink-dim) / 0.6);
+  }
+}
+
+@layer components {
+  /* Числовые значения — табличные цифры, моноширинный */
+  .tabular {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+  }
+
+  /* Заголовок секции с волосяной линией */
+  .section-rule {
+    @apply flex items-center gap-3;
+  }
+  .section-rule::after {
+    content: "";
+    @apply h-px flex-1 bg-border;
+  }
+
+  /* Тонкий «лёд» — единственный декоративный приём */
+  .ice-line {
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--primary) / 0.5),
+      transparent
+    );
+  }
+
+  .rink-pattern {
+    background-image:
+      radial-gradient(ellipse 80% 60% at 50% -20%, hsl(var(--primary) / 0.10), transparent 70%),
+      linear-gradient(hsl(var(--border) / 0.35) 1px, transparent 1px),
+      linear-gradient(90deg, hsl(var(--border) / 0.22) 1px, transparent 1px);
+    background-size: 100% 100%, 100% 72px, 72px 100%;
+  }
+
+  .panel {
+    @apply rounded-lg border border-border bg-card;
+  }
+
+  .data-row {
+    @apply border-b border-border/70 transition-colors hover:bg-surface/60;
+  }
+
+  .field-label {
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-dim;
+  }
+
+  .skeleton {
+    @apply relative overflow-hidden bg-secondary;
+  }
+  .skeleton::after {
+    content: "";
+    @apply absolute inset-0 -translate-x-full animate-shimmer;
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--foreground) / 0.06),
+      transparent
+    );
+  }
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+}
