@@ -2,8 +2,11 @@
 // Все сущности изолированы по clubId. Пользователь получает доступ к клубу
 // только через Membership, роль в клубе определяет права.
 
+// binaryTargets: native — для локальной машины и Docker (Debian);
+// rhel-* — для serverless-платформ (Vercel, AWS Lambda, Amazon Linux).
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-1.0.x", "rhel-openssl-3.0.x"]
 }
 
 datasource db {

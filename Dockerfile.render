@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+
+# RINKLY для Render: один контейнер отдаёт и API, и собранный React SPA.
+# PostgreSQL — отдельный managed-сервис Render.
+
+FROM node:20-alpine AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM node:20-bookworm-slim AS backend-build
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY backend/package.json backend/package-lock.json ./
+RUN npm ci
+COPY backend/prisma ./prisma
+RUN npx prisma generate
+COPY backend/tsconfig.json ./
+COPY backend/src ./src
+RUN npm run build
+
+FROM node:20-bookworm-slim AS runtime
+WORKDIR /app
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends openssl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/package.json backend/package-lock.json ./
+# Dev-зависимости нужны для prisma migrate и tsx (seed).
+RUN npm ci
+ENV NODE_ENV=production
+
+COPY --from=backend-build /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=backend-build /app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=backend-build /app/dist ./dist
+COPY backend/prisma ./prisma
+COPY --from=frontend-build /app/frontend/dist ./public
+
+EXPOSE 10000
+
+CMD ["sh", "-c", "npx prisma migrate deploy && if [ \"$SEED_ON_START\" = \"true\" ]; then npx tsx prisma/seed.ts; fi && node dist/index.js"]

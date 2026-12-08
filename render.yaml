@@ -1,0 +1,39 @@
+# Render Blueprint: https://render.com/docs/blueprint-spec
+# Один веб-сервис (React + Express) и один managed PostgreSQL.
+
+databases:
+  - name: rinkly-db
+    databaseName: rinkly
+    user: rinkly
+    plan: free
+    region: frankfurt
+
+services:
+  - type: web
+    name: rinkly-club-os
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: rinkly-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: TRUST_PROXY
+        value: "1"
+      # Первый запуск заполнит базу демо-данными. Повторные запуски
+      # пропускаются, потому что SEED_ONLY_IF_EMPTY=true.
+      - key: SEED_ON_START
+        value: "true"
+      - key: SEED_ONLY_IF_EMPTY
+        value: "true"
+      - key: SEED_PASSWORD
+        sync: false

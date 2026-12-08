@@ -60,11 +60,20 @@ async function reset() {
 }
 
 async function main() {
+  if (process.env.SEED_ONLY_IF_EMPTY === "true") {
+    const existingUsers = await prisma.user.count();
+    if (existingUsers > 0) {
+      console.log("→ База уже содержит данные, seed пропущен.");
+      return;
+    }
+  }
+
   console.log("→ Очистка демо-данных…");
   await reset();
 
   console.log("→ Пользователи и клуб…");
-  const passwordHash = await bcrypt.hash("demo1234", 12);
+  const seedPassword = process.env.SEED_PASSWORD?.trim() || "demo1234";
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
 
   const owner = await prisma.user.create({
     data: {
@@ -517,10 +526,13 @@ async function main() {
   await prisma.activityLog.createMany({ data: activities });
 
   console.log("\n✓ Готово. Демо-доступ:");
-  console.log("  Владелец:  demo@rinkly.app  / demo1234");
-  console.log("  Админ:     admin@rinkly.app / demo1234");
-  console.log("  Тренер:    coach@rinkly.app / demo1234");
-  console.log("  Игрок:     player@rinkly.app/ demo1234");
+  console.log("  Владелец:  demo@rinkly.app");
+  console.log("  Админ:     admin@rinkly.app");
+  console.log("  Тренер:    coach@rinkly.app");
+  console.log("  Игрок:     player@rinkly.app");
+  console.log(
+    `  Пароль:    ${process.env.SEED_PASSWORD ? "задан через SEED_PASSWORD" : "demo1234"}`,
+  );
   console.log(`  Клуб:      ${club.name}, сезон ${season}`);
 }
 

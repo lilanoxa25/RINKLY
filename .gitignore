@@ -41,7 +41,11 @@ test-results/
 # uploads
 uploads/
 backend/uploads/
+backend/public/
 
 # opencode local state (keep skills config)
 .opencode/*
 !.opencode/README.md
+
+.vercel
+.env*

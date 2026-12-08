@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
-import { env } from "../config/env";
 import { HttpError } from "../lib/http-error";
+import { isTrustedOrigin } from "../lib/origin";
 
 /**
  * CSRF-защита для cookie-based авторизации:
@@ -15,12 +15,11 @@ export const originGuard: RequestHandler = (req, _res, next) => {
   }
 
   const origin = req.get("origin");
-  if (origin && env.allowedOrigins.includes(origin)) {
+  if (!origin) {
     return next();
   }
 
-  // Запросы без Origin (curl, SSR, health-check) допускаем только не из браузера.
-  if (!origin) {
+  if (isTrustedOrigin(req, origin)) {
     return next();
   }
 

@@ -154,9 +154,11 @@ RINKLY/
 
 ## Production
 
-Пошаговая инструкция для Ubuntu 24.04, TLS и бэкапов: **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**.
+- **Vercel + Vercel Postgres/Neon** (сайт + API на одном домене, работает с любого устройства): **[docs/DEPLOYMENT-VERCEL.md](docs/DEPLOYMENT-VERCEL.md)**
+- **Render Blueprint** (один Docker-контейнер + managed PostgreSQL): `render.yaml` в корне репозитория
+- **Ubuntu + Docker Compose**: пошаговая инструкция — **[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)**
 
-Коротко:
+Коротко для Ubuntu:
 
 ```bash
 git clone <repo> /opt/rinkly && cd /opt/rinkly
