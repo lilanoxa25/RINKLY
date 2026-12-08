@@ -10,5 +10,7 @@ function run(command, cwd) {
 //  - backend: Express/Prisma для serverless-функции api/index.ts
 //             и prisma CLI для generate/migrate/seed;
 //  - frontend: Vite + React для production-сборки SPA.
-run("npm ci", "backend");
-run("npm ci", "frontend");
+// --include=dev обязателен: в окружении Vercel NODE_ENV=production, и без
+// этого флага npm пропустил бы devDependencies (typescript, vite, prisma CLI).
+run("npm ci --include=dev", "backend");
+run("npm ci --include=dev", "frontend");
