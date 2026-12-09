@@ -325,6 +325,92 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+// ─── RINKLY PULSE ───────────────────────────────────────────────────────────
+
+export type PulseKind =
+  | "match_result"
+  | "match_scheduled"
+  | "roster"
+  | "training"
+  | "training_cancelled"
+  | "attendance"
+  | "stats"
+  | "milestone"
+  | "finance";
+
+export interface PulseEvent {
+  id: string;
+  kind: PulseKind;
+  title: string;
+  message: string;
+  createdAt: string;
+  link: string;
+  actor: string | null;
+  teamId?: string | null;
+}
+
+export interface PulseResponse {
+  generatedAt: string;
+  feed: PulseEvent[];
+  upcoming: {
+    matches: Array<{
+      id: string;
+      team: TeamRef;
+      opponent: string;
+      location: string;
+      isHome: boolean;
+      startsAt: string;
+      status: MatchStatus;
+      startsSoon: boolean;
+      link: string;
+    }>;
+    trainings: Array<{
+      id: string;
+      team: TeamRef;
+      title: string;
+      location: string;
+      startsAt: string;
+      startsSoon: boolean;
+      link: string;
+    }>;
+  };
+  results: Array<{
+    id: string;
+    team: TeamRef;
+    opponent: string;
+    startsAt: string;
+    ourScore: number;
+    opponentScore: number;
+    outcome: "WIN" | "LOSS" | "DRAW";
+    overtime: boolean;
+    link: string;
+  }>;
+}
+
+export interface WeeklySummary {
+  weekStart: string;
+  weekEnd: string;
+  season: string;
+  matches: {
+    played: Array<{
+      id: string;
+      team: TeamRef;
+      opponent: string;
+      startsAt: string;
+      status: MatchStatus;
+      isHome: boolean;
+      ourScore: number;
+      opponentScore: number;
+      overtime: boolean;
+    }>;
+    record: { played: number; wins: number; losses: number; draws: number; goalsFor: number; goalsAgainst: number };
+  };
+  trainings: { held: number; upcoming: number; attendanceRate: number | null };
+  roster: { newPlayers: number };
+  topScorer: { playerId: string; name: string; goals: number; assists: number; points: number } | null;
+  seasonTotals: { games: number; goals: number; assists: number };
+}
+
 export interface DashboardData {
   season: string;
   counts: { players: number; teams: number; coaches: number; upcomingTrainings: number };

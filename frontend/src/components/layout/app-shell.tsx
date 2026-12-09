@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Radar,
   Search,
   Settings,
   ShieldCheck,
@@ -65,7 +66,10 @@ interface NavGroup {
 const NAV: NavGroup[] = [
   {
     title: "Обзор",
-    items: [{ to: "/", label: "Dashboard", icon: LayoutDashboard, end: true }],
+    items: [
+      { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
+      { to: "/pulse", label: "RINKLY PULSE", icon: Radar },
+    ],
   },
   {
     title: "Управление",

@@ -219,6 +219,18 @@ export async function getDashboard(clubId: string) {
       ...match,
       ourScore: match.isHome ? match.homeScore : match.awayScore,
       opponentScore: match.isHome ? match.awayScore : match.homeScore,
+      outcome:
+        match.isHome
+          ? match.homeScore > match.awayScore
+            ? "WIN"
+            : match.homeScore < match.awayScore
+              ? "LOSS"
+              : "DRAW"
+          : match.awayScore > match.homeScore
+            ? "WIN"
+            : match.awayScore < match.homeScore
+              ? "LOSS"
+              : "DRAW",
     })),
     activityChart: weeks.map(({ label, trainings, matches }) => ({ label, trainings, matches })),
     attendanceTrend: trendWeeks.map((week) => ({

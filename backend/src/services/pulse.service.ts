@@ -287,7 +287,6 @@ export async function getPulse(clubId: string, context: { role: string; userId: 
   };
 }
 
-/** Еженедельная сводка клуба — целиком из реальных данных. */
 export async function getWeeklySummary(clubId: string, context: { role: string; userId: string }) {
   const now = new Date();
   const start = weekStart(now);

@@ -10,6 +10,7 @@ import {
   ResetPasswordPage,
 } from "@/pages/auth";
 import { DashboardPage } from "@/pages/dashboard";
+import { PulsePage } from "@/pages/pulse";
 import { TeamsPage } from "@/pages/teams";
 import { PlayersPage } from "@/pages/players";
 import { CoachesPage } from "@/pages/coaches";
@@ -94,6 +95,7 @@ export default function App() {
         }
       >
         <Route index element={<DashboardPage />} />
+        <Route path="pulse" element={<PulsePage />} />
         <Route path="teams" element={<TeamsPage />} />
         <Route path="players" element={<PlayersPage />} />
         <Route path="coaches" element={<CoachesPage />} />
