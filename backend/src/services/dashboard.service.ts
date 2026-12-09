@@ -7,6 +7,12 @@ export function currentSeason(date = new Date()): string {
   return `${start}/${String(start + 1).slice(2)}`;
 }
 
+/** Начало сезона (1 июля) по метке вида "2025/26". */
+export function seasonStart(season: string): Date {
+  const year = Number.parseInt(season.slice(0, 4), 10);
+  return new Date(Number.isNaN(year) ? 2000 : year, 6, 1);
+}
+
 function weekStart(date: Date): Date {
   const result = new Date(date);
   const day = result.getDay() === 0 ? 6 : result.getDay() - 1;
@@ -68,7 +74,7 @@ export async function getDashboard(clubId: string) {
       include: { team: { select: { id: true, name: true, color: true } } },
     }),
     prisma.playerStatistics.aggregate({
-      where: { clubId, season },
+      where: { clubId, season, matchId: null },
       _sum: { goals: true, assists: true, gamesPlayed: true, penaltyMinutes: true },
     }),
     prisma.attendance.groupBy({
@@ -98,7 +104,7 @@ export async function getDashboard(clubId: string) {
     }),
     prisma.playerStatistics.groupBy({
       by: ["playerId"],
-      where: { clubId, season },
+      where: { clubId, season, matchId: null },
       _sum: { goals: true, assists: true, gamesPlayed: true },
       orderBy: { _sum: { goals: "desc" } },
       take: 5,
@@ -119,6 +125,38 @@ export async function getDashboard(clubId: string) {
     const theirs = match.isHome ? match.awayScore : match.homeScore;
     return ours > theirs;
   }).length;
+
+  // Полная запись сезона по всем завершённым матчам клуба (а не только
+  // последние 5): победы/поражения/ничьи считаются на бэкенде и всегда
+  // согласованы — gamesPlayed = wins + losses + draws.
+  const seasonMatches = await prisma.match.findMany({
+    where: { clubId, status: "COMPLETED", startsAt: { gte: seasonStart(season) } },
+    select: { isHome: true, homeScore: true, awayScore: true, overtime: true },
+  });
+  const seasonRecord = seasonMatches.reduce(
+    (acc, match) => {
+      const ours = match.isHome ? match.homeScore : match.awayScore;
+      const theirs = match.isHome ? match.awayScore : match.homeScore;
+      acc.played += 1;
+      acc.goalsFor += ours;
+      acc.goalsAgainst += theirs;
+      if (ours > theirs) {
+        acc.wins += 1;
+      } else if (ours < theirs) {
+        if (match.overtime) {
+          acc.otLosses += 1;
+        } else {
+          acc.losses += 1;
+        }
+      } else {
+        acc.draws += 1;
+      }
+      return acc;
+    },
+    { played: 0, wins: 0, losses: 0, draws: 0, otLosses: 0, goalsFor: 0, goalsAgainst: 0 },
+  );
+  const seasonWinRate =
+    seasonRecord.played > 0 ? Math.round((seasonRecord.wins / seasonRecord.played) * 100) : 0;
 
   // Собираем недельные корзины для графика активности.
   const weeks: { key: string; label: string; trainings: number; matches: number }[] = [];
@@ -170,6 +208,11 @@ export async function getDashboard(clubId: string) {
     },
     completedMatches: recentMatches.length,
     wins,
+    seasonRecord: {
+      ...seasonRecord,
+      goalDiff: seasonRecord.goalsFor - seasonRecord.goalsAgainst,
+      winRate: seasonWinRate,
+    },
     upcomingTrainings,
     upcomingMatches,
     recentMatches: recentMatches.map((match) => ({

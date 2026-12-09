@@ -28,7 +28,9 @@ export async function buildReport(clubId: string, filter: ReportFilter): Promise
       orderBy: { lastName: "asc" },
       include: {
         team: { select: { name: true } },
-        statistics: { where: { clubId, season } },
+        // Только сезонные агрегаты (matchId = null) — per-match строки уже
+        // свёрнуты в них сервисом match-stats.
+        statistics: { where: { clubId, season, matchId: null } },
       },
     });
 

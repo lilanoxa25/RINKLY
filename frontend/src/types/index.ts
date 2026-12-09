@@ -193,11 +193,47 @@ export interface Match {
   isHome: boolean;
   homeScore: number;
   awayScore: number;
+  overtime?: boolean;
   notes: string | null;
   team: TeamRef;
   ourScore?: number;
   opponentScore?: number;
   outcome?: "WIN" | "LOSS" | "DRAW" | null;
+}
+
+export interface SeasonRecord {
+  played: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  otLosses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDiff: number;
+  winRate: number;
+}
+
+export interface StandingRow {
+  rank: number;
+  id: string;
+  name: string;
+  color: string | null;
+  category: string;
+  gamesPlayed: number;
+  wins: number;
+  losses: number;
+  draws: number;
+  otLosses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDiff: number;
+  points: number;
+  form: Array<"W" | "L" | "D">;
+}
+
+export interface StandingsResponse {
+  season: string;
+  standings: StandingRow[];
 }
 
 export interface LeaderboardRow {
@@ -296,6 +332,7 @@ export interface DashboardData {
   clubStats: { goals: number; assists: number; games: number; penaltyMinutes: number; points: number };
   completedMatches: number;
   wins: number;
+  seasonRecord?: SeasonRecord;
   upcomingTrainings: Training[];
   upcomingMatches: Match[];
   recentMatches: Match[];

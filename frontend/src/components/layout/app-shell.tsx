@@ -25,6 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { api, buildQuery } from "@/lib/api";
 import { currentSeason, formatRelative, ROLE_LABELS } from "@/lib/format";
 import { initials, cn } from "@/lib/utils";
+import { PageTransition } from "@/components/shared/motion";
 import {
   Avatar,
   AvatarFallback,
@@ -141,7 +142,9 @@ export function AppShell() {
           onOpenSearch={() => setSearchOpen(true)}
         />
         <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-10 pt-6 sm:px-6 lg:px-8">
-          <Outlet />
+          <PageTransition pageKey={location.pathname}>
+            <Outlet />
+          </PageTransition>
         </main>
         <footer className="border-t border-border/60 px-4 py-4 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[1440px] flex-col items-start justify-between gap-2 text-[11px] text-ink-dim sm:flex-row sm:items-center">

@@ -222,7 +222,7 @@ async function main() {
     { teamId: u16.id, count: 14, age: [14, 16], offset: 200 },
   ];
 
-  const allPlayers: { id: string; teamId: string; position: string }[] = [];
+  const allPlayers: { id: string; teamId: string; position: string; status: string }[] = [];
   const usedNames = new Set<string>();
 
   for (const plan of teamPlans) {
@@ -263,29 +263,8 @@ async function main() {
               : null,
         },
       });
-      allPlayers.push({ id: player.id, teamId: plan.teamId, position });
+      allPlayers.push({ id: player.id, teamId: plan.teamId, position, status: player.status });
     }
-  }
-
-  console.log("→ Статистика игроков…");
-  for (const player of allPlayers) {
-    const games = int(14, 28);
-    const base = player.position === "FORWARD" ? int(6, 18) : player.position === "DEFENSE" ? int(1, 6) : 0;
-    const goals = base + int(0, 6);
-    const assists = base + int(0, 9);
-    await prisma.playerStatistics.create({
-      data: {
-        clubId: club.id,
-        playerId: player.id,
-        season,
-        gamesPlayed: games,
-        goals,
-        assists,
-        penaltyMinutes: int(0, 24),
-        plusMinus: int(-6, 14),
-        iceTimeMinutes: games * int(10, 18),
-      },
-    });
   }
 
   console.log("→ Тренировки…");
@@ -369,52 +348,152 @@ async function main() {
     "Локомотив-Юниор", "Ак Барс-Юниор", "Металлург-Юниор", "СКА-Юниор", "Витязь",
   ];
 
-  for (let index = 0; index < 12; index += 1) {
-    const team = index % 3 === 0 ? mainTeam : index % 3 === 1 ? u18 : u16;
-    const startsAt = daysFromNow(-90 + index * 7, 19);
-    const isHome = index % 2 === 0;
-    const ourScore = int(0, 6);
-    const theirScore = int(0, 5);
-    const match = await prisma.match.create({
-      data: {
-        clubId: club.id,
-        teamId: team.id,
-        opponent: opponents[index % opponents.length],
-        location: isHome ? "Арена «Север»" : "Выездная арена",
-        startsAt,
-        status: "COMPLETED",
-        isHome,
-        homeScore: isHome ? ourScore : theirScore,
-        awayScore: isHome ? theirScore : ourScore,
-        notes: random() > 0.7 ? "Матч регулярного чемпионата." : null,
-      },
-    });
+  /**
+   * Демо-данные сезона согласованы математически:
+   *  - счёт команды в матче = точная сумма голов игроков этого матча;
+   *  - сезонная строка игрока (matchId = null) = точная сумма его per-match строк;
+   *  - gamesPlayed игрока = число сыгранных им матчей.
+   * Такой же пересчёт в проде выполняет сервис match-stats при сохранении
+   * результата матча.
+   */
+  interface RosterPlayer {
+    id: string;
+    position: string;
+    status: string;
+  }
+  const rosterByTeam = new Map<string, RosterPlayer[]>();
+  for (const player of allPlayers) {
+    const roster = rosterByTeam.get(player.teamId) ?? [];
+    roster.push(player);
+    rosterByTeam.set(player.teamId, roster);
+  }
 
-    // Статистика по матчу для части состава.
-    const roster = allPlayers.filter((player) => player.teamId === team.id).slice(0, 10);
-    for (const player of roster) {
-      const goals = player.position === "FORWARD" ? int(0, 2) : player.position === "DEFENSE" ? int(0, 1) : 0;
-      const assists = int(0, 2);
-      await prisma.playerStatistics.create({
+  const scorersOf = (roster: RosterPlayer[]) => roster.filter((p) => p.position !== "GOALIE");
+  function weightedScorer(roster: RosterPlayer[], excludeId?: string) {
+    const pool = scorersOf(roster).filter((p) => p.id !== excludeId);
+    const weights = pool.map((p) => (p.position === "FORWARD" ? 3 : 1));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    let roll = random() * total;
+    for (let index = 0; index < pool.length; index += 1) {
+      roll -= weights[index];
+      if (roll <= 0) return pool[index];
+    }
+    return pool[pool.length - 1];
+  }
+
+  const matchStats = new Map<string, { season: string; gamesPlayed: number; goals: number; assists: number; penaltyMinutes: number; plusMinus: number; iceTimeMinutes: number }>();
+
+  function bumpStats(playerId: string, patch: { gamesPlayed?: number; goals?: number; assists?: number; penaltyMinutes?: number; plusMinus?: number; iceTimeMinutes?: number }) {
+    const current = matchStats.get(playerId) ?? {
+      season, gamesPlayed: 0, goals: 0, assists: 0, penaltyMinutes: 0, plusMinus: 0, iceTimeMinutes: 0,
+    };
+    current.gamesPlayed += patch.gamesPlayed ?? 0;
+    current.goals += patch.goals ?? 0;
+    current.assists += patch.assists ?? 0;
+    current.penaltyMinutes += patch.penaltyMinutes ?? 0;
+    current.plusMinus += patch.plusMinus ?? 0;
+    current.iceTimeMinutes += patch.iceTimeMinutes ?? 0;
+    matchStats.set(playerId, current);
+  }
+
+  // Сезонные команды: количество сыгранных матчей и реалистичная доля побед.
+  const seasonPlan: { teamId: string; completed: number; winRate: number; drawRate: number; otRate: number; startDaysAgo: number }[] = [
+    { teamId: mainTeam.id, completed: 12, winRate: 0.58, drawRate: 0.05, otRate: 0.18, startDaysAgo: 130 },
+    { teamId: u18.id, completed: 10, winRate: 0.5, drawRate: 0.08, otRate: 0.22, startDaysAgo: 120 },
+    { teamId: u16.id, completed: 10, winRate: 0.42, drawRate: 0.1, otRate: 0.25, startDaysAgo: 118 },
+  ];
+
+  let opponentIndex = 0;
+  for (const plan of seasonPlan) {
+    const roster = (rosterByTeam.get(plan.teamId) ?? []).filter((player) => player.status === "ACTIVE");
+    const step = Math.max(8, Math.floor(plan.startDaysAgo / plan.completed));
+    for (let index = 0; index < plan.completed; index += 1) {
+      const startsAt = daysFromNow(-plan.startDaysAgo + index * step + int(0, 2), index % 2 === 0 ? 19 : 17);
+      if (startsAt > now) break;
+      const isHome = index % 2 === 0;
+      const roll = random();
+      let ourScore: number;
+      let theirScore: number;
+      let overtime = false;
+      if (roll < plan.winRate) {
+        // Победа: 2-6 голов, соперник меньше.
+        ourScore = int(2, 6);
+        theirScore = int(0, Math.max(0, ourScore - 1));
+      } else if (roll < plan.winRate + plan.drawRate) {
+        // Ничья.
+        ourScore = int(2, 4);
+        theirScore = ourScore;
+      } else {
+        // Поражение: часть в овертайме — ровно на один гол.
+        theirScore = int(2, 6);
+        overtime = random() < plan.otRate;
+        ourScore = overtime ? theirScore - 1 : int(0, Math.max(0, theirScore - 1));
+      }
+      const diff = ourScore - theirScore;
+
+      const match = await prisma.match.create({
         data: {
           clubId: club.id,
-          playerId: player.id,
-          matchId: match.id,
-          season,
+          teamId: plan.teamId,
+          opponent: opponents[opponentIndex % opponents.length],
+          location: isHome ? "Арена «Север»" : "Выездная арена",
+          startsAt,
+          status: "COMPLETED",
+          isHome,
+          homeScore: isHome ? ourScore : theirScore,
+          awayScore: isHome ? theirScore : ourScore,
+          overtime,
+          notes: index % 3 === 0 ? "Матч регулярного чемпионата." : null,
+        },
+      });
+      opponentIndex += 1;
+
+      // Голы команды распределяем по составу так, чтобы сумма совпала со счётом.
+      const goalScorers: { playerId: string; goals: number }[] = [];
+      for (let goal = 0; goal < ourScore; goal += 1) {
+        const scorer = weightedScorer(roster);
+        const recorded = goalScorers.find((item) => item.playerId === scorer.id);
+        if (recorded) recorded.goals += 1;
+        else goalScorers.push({ playerId: scorer.id, goals: 1 });
+      }
+
+      for (const player of roster) {
+        const isGoalie = player.position === "GOALIE";
+        const goals = goalScorers.find((item) => item.playerId === player.id)?.goals ?? 0;
+        const assists = isGoalie ? 0 : Math.min(int(0, 2), ourScore);
+        const pim = isGoalie ? 0 : random() > 0.78 ? 2 : 0;
+        const plusMinus = isGoalie ? 0 : diff === 0 ? int(-1, 1) : diff > 0 ? int(0, Math.min(3, diff)) : int(diff, 0);
+        const iceTime = isGoalie ? int(50, 60) : int(10, 22);
+        await prisma.playerStatistics.create({
+          data: {
+            clubId: club.id,
+            playerId: player.id,
+            matchId: match.id,
+            season,
+            gamesPlayed: 1,
+            goals,
+            assists,
+            penaltyMinutes: pim,
+            plusMinus,
+            iceTimeMinutes: iceTime,
+          },
+        });
+        bumpStats(player.id, {
           gamesPlayed: 1,
           goals,
           assists,
-          penaltyMinutes: random() > 0.75 ? 2 : 0,
-          plusMinus: int(-2, 3),
-          iceTimeMinutes: int(8, 22),
-        },
-      });
+          penaltyMinutes: pim,
+          plusMinus,
+          iceTimeMinutes: iceTime,
+        });
+      }
     }
   }
 
+  // Будущие матчи — ближайший на этой неделе (для Pulse и напоминаний).
   for (let index = 0; index < 6; index += 1) {
     const team = index % 3 === 0 ? mainTeam : index % 3 === 1 ? u18 : u16;
-    const startsAt = daysFromNow(index * 4 + 2, 19);
+    const startsAt = daysFromNow(index === 0 ? 1 : index * 4 + 2, 19);
     const isHome = index % 2 === 0;
     await prisma.match.create({
       data: {
@@ -427,6 +506,27 @@ async function main() {
         isHome,
         homeScore: 0,
         awayScore: 0,
+      },
+    });
+  }
+
+  // Сезонные агрегированные строки — точная сумма per-match строк каждого игрока.
+  console.log("→ Статистика игроков (сезонные агрегаты)…");
+  for (const player of allPlayers) {
+    const totals = matchStats.get(player.id);
+    if (!totals) continue;
+    await prisma.playerStatistics.create({
+      data: {
+        clubId: club.id,
+        playerId: player.id,
+        matchId: null,
+        season: totals.season,
+        gamesPlayed: totals.gamesPlayed,
+        goals: totals.goals,
+        assists: totals.assists,
+        penaltyMinutes: totals.penaltyMinutes,
+        plusMinus: totals.plusMinus,
+        iceTimeMinutes: totals.iceTimeMinutes,
       },
     });
   }

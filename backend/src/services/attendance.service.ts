@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { HttpError } from "../lib/http-error";
-import { logActivity } from "../lib/activity";
+import { logActivity, notifyUsers } from "../lib/activity";
 import { getTraining } from "./training.service";
 import type { markAttendanceSchema } from "../validators/ops.validators";
 
@@ -59,6 +59,27 @@ export async function markAttendance(
       }),
     ),
   );
+
+  // Персональное уведомление игроку об отсутствии (только реальные отметки).
+  const absents = input.records.filter((record) => record.status === "ABSENT");
+  if (absents.length > 0) {
+    const absentPlayers = await prisma.player.findMany({
+      where: { clubId, id: { in: absents.map((record) => record.playerId) }, userId: { not: null } },
+      select: { userId: true },
+    });
+    await notifyUsers(
+      clubId,
+      absentPlayers
+        .map((player) => player.userId)
+        .filter((id): id is string => Boolean(id)),
+      {
+        title: "Пропуск тренировки",
+        message: `Отмечено отсутствие на тренировке «${training.title}» (${training.team.name})`,
+        type: "warning",
+        link: "/schedule",
+      },
+    );
+  }
 
   await logActivity({
     clubId,

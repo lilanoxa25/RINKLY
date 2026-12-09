@@ -18,6 +18,7 @@ import { api, ApiError, buildQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, formatTime, STATUS_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ResultPill } from "@/components/shared/result-pill";
 import {
   Badge,
   Button,
@@ -61,6 +62,7 @@ const matchSchema = z.object({
   isHome: z.boolean(),
   homeScore: z.string().optional(),
   awayScore: z.string().optional(),
+  overtime: z.boolean(),
   notes: z.string().optional(),
 });
 
@@ -272,14 +274,6 @@ export function MatchesPage() {
               {data.data.map((match) => {
                 const ours = match.isHome ? match.homeScore : match.awayScore;
                 const theirs = match.isHome ? match.awayScore : match.homeScore;
-                const result =
-                  match.status === "COMPLETED"
-                    ? ours > theirs
-                      ? "W"
-                      : ours < theirs
-                        ? "L"
-                        : "D"
-                    : null;
                 return (
                   <TableRow key={match.id}>
                     <TableCell>
@@ -320,23 +314,15 @@ export function MatchesPage() {
                       )}
                     </TableCell>
                     <TableCell className="text-center">
-                      {result ? (
-                        <span
-                          className={cn(
-                            "tabular inline-flex size-6 items-center justify-center rounded text-[11px] font-bold",
-                            result === "W" && "bg-success/15 text-success",
-                            result === "L" && "bg-destructive/15 text-destructive",
-                            result === "D" && "bg-warning/15 text-warning",
-                          )}
-                        >
-                          {result === "W" ? "В" : result === "L" ? "П" : "Н"}
-                        </span>
-                      ) : (
-                        <span className="text-ink-dim">—</span>
-                      )}
+                      <ResultPill outcome={match.outcome} overtime={match.overtime} />
                     </TableCell>
                     <TableCell className="hidden sm:table-cell">
-                      <Badge variant={statusVariant(match.status)}>{STATUS_LABELS[match.status]}</Badge>
+                      <Badge variant={statusVariant(match.status)}>
+                        {match.status === "LIVE" ? (
+                          <span className="live-dot size-1.5 rounded-full bg-current" aria-hidden />
+                        ) : null}
+                        {STATUS_LABELS[match.status]}
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       {canEdit ? (
@@ -393,7 +379,7 @@ export function MatchesPage() {
         title="Удалить матч?"
         description={
           deleting
-            ? `Матч с «${deleting.opponent}» будет удалён. Связанная статистика игроков останется.`
+            ? `Матч с «${deleting.opponent}» будет удалён. Связанная статистика матча удаляется, сезонные показатели игроков пересчитываются автоматически.`
             : undefined
         }
         loading={deleteLoading}
@@ -469,6 +455,7 @@ function MatchFormDialog({
   const teamId = watch("teamId");
   const status = watch("status");
   const isHome = watch("isHome");
+  const overtime = watch("overtime");
   const key = match?.id ?? "new";
 
   useEffect(() => {
@@ -483,6 +470,7 @@ function MatchFormDialog({
         isHome: match.isHome,
         homeScore: String(match.isHome ? match.homeScore : match.awayScore),
         awayScore: String(match.isHome ? match.awayScore : match.homeScore),
+        overtime: match.overtime ?? false,
         notes: match.notes ?? "",
       });
     } else {
@@ -496,6 +484,7 @@ function MatchFormDialog({
         isHome: true,
         homeScore: "0",
         awayScore: "0",
+        overtime: false,
         notes: "",
       });
     }
@@ -517,6 +506,7 @@ function MatchFormDialog({
         // The form is score-neutral: convert "our/opponent" to home/away.
         homeScore: values.isHome ? ourScore : opponentScore,
         awayScore: values.isHome ? opponentScore : ourScore,
+        overtime: values.overtime,
         notes: values.notes || null,
       };
       if (match) {
@@ -598,7 +588,29 @@ function MatchFormDialog({
                 <span className="text-[12px] text-ink-soft">{isHome ? "Дома" : "В гостях"}</span>
               </div>
             </FormField>
-            <div className="grid grid-cols-2 gap-2">
+            <FormField
+              label="Овертайм"
+              htmlFor="overtime"
+              hint={status === "COMPLETED" && overtime ? "Поражение в ОТ даёт 1 очко" : undefined}
+            >
+              <div
+                className={cn(
+                  "flex h-9 items-center gap-2 rounded-md border border-input px-3",
+                  status !== "COMPLETED" && "opacity-50",
+                )}
+              >
+                <Switch
+                  id="overtime"
+                  disabled={status !== "COMPLETED"}
+                  checked={overtime}
+                  onCheckedChange={(checked) => setValue("overtime", checked)}
+                />
+                <span className="text-[12px] text-ink-soft">
+                  {overtime ? "ОТ/буллиты" : "Основное время"}
+                </span>
+              </div>
+            </FormField>
+            <div className="grid grid-cols-2 gap-2 sm:col-span-3">
               <FormField label="Наш счёт" htmlFor="homeScore">
                 <Input id="homeScore" type="number" min={0} {...register("homeScore")} />
               </FormField>
@@ -610,7 +622,8 @@ function MatchFormDialog({
 
           <p className="rounded-md border border-border bg-surface/30 px-3 py-2 text-[11px] text-ink-dim">
             Счёт указывается нейтрально: «наш» и «соперника». Победа определяется автоматически
-            с учётом поля «Хозяева».
+            с учётом поля «Хозяева». При сохранении результата статистика команды и игроков
+            пересчитывается автоматически — повторное сохранение не задваивает очки.
           </p>
 
           <FormField label="Заметки" htmlFor="match-notes" error={errors.notes?.message}>

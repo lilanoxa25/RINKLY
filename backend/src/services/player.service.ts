@@ -80,7 +80,9 @@ export async function listPlayers(clubId: string, query: PageQuery, selfUserId?:
 
   const stats = await prisma.playerStatistics.groupBy({
     by: ["playerId"],
-    where: { clubId, season, playerId: { in: players.map((player) => player.id) } },
+    // Только сезонные агрегаты (matchId = null): per-match строки уже свёрнуты
+    // в агрегаты сервисом match-stats — смешивание даёт двойной счёт.
+    where: { clubId, season, matchId: null, playerId: { in: players.map((player) => player.id) } },
     _sum: { goals: true, assists: true, gamesPlayed: true, penaltyMinutes: true },
   });
 
@@ -130,7 +132,14 @@ export async function getPlayer(clubId: string, playerId: string) {
 
   if (!player) throw HttpError.notFound("Игрок не найден");
 
-  const totals = player.statistics.reduce(
+  // Тоталы: сезонные агрегированные строки (matchId = null). Если агрегатов нет,
+  // но есть per-match строки (legacy-данные до свёртки), считаем по ним.
+  const aggregateRows = player.statistics.filter((row) => row.matchId === null);
+  const sourceRows =
+    aggregateRows.length > 0
+      ? aggregateRows
+      : player.statistics.filter((row) => row.matchId !== null);
+  const totals = sourceRows.reduce(
     (acc, row) => ({
       goals: acc.goals + row.goals,
       assists: acc.assists + row.assists,

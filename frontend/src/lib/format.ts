@@ -93,6 +93,19 @@ export const ROLE_LABELS: Record<string, string> = {
   PLAYER: "Игрок",
 };
 
+/** Результат матча для нашей команды — единые формулировки во всём приложении. */
+export const OUTCOME_LABELS: Record<string, string> = {
+  WIN: "Победа",
+  LOSS: "Поражение",
+  DRAW: "Ничья",
+};
+
+export const OUTCOME_SHORT: Record<string, string> = {
+  WIN: "В",
+  LOSS: "П",
+  DRAW: "Н",
+};
+
 export const CATEGORY_LABELS: Record<string, string> = {
   ADULT: "Взрослая",
   U18: "U18",

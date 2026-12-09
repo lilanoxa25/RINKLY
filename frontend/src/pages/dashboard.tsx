@@ -37,6 +37,8 @@ import { StatStrip, StatStripItem } from "@/components/shared/stat-card";
 import { ChartCard } from "@/components/shared/chart-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageSkeleton } from "@/components/shared/chart-card";
+import { AnimatedNumber, Reveal } from "@/components/shared/motion";
+import { ResultPill } from "@/components/shared/result-pill";
 import type { DashboardData } from "@/types";
 
 const CHART = {
@@ -102,80 +104,98 @@ export function DashboardPage() {
     );
   }
 
-  const winRate =
-    data.completedMatches > 0 ? Math.round((data.wins / data.completedMatches) * 100) : 0;
+  // Запись сезона приходит с бэкенда и всегда согласована:
+  // played = wins + losses + draws + otLosses.
+  const record = data.seasonRecord ?? {
+    played: data.completedMatches,
+    wins: data.wins,
+    losses: 0,
+    draws: 0,
+    otLosses: 0,
+    goalsFor: 0,
+    goalsAgainst: 0,
+    goalDiff: 0,
+    winRate: data.completedMatches > 0 ? Math.round((data.wins / data.completedMatches) * 100) : 0,
+  };
+  const winRate = record.winRate;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow={`Сезон ${data.season}`}
-        title={`${greeting()}, ${me?.user.firstName ?? "тренер"}`}
-        description={`Оперативная сводка клуба «${me?.club.name ?? "RINKLY"}»: состав, расписание, результаты и активность.`}
-        actions={
-          <>
-            <Badge variant="primary" dot>
-              {data.counts.upcomingTrainings} тренировок впереди
-            </Badge>
-            <Link
-              to="/schedule"
-              className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-            >
-              <CalendarDays className="size-4" />
-              Расписание
-            </Link>
-          </>
-        }
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Link to="/players" className="group">
-          <StatCardLink
-            label="Игроки"
-            value={data.counts.players}
-            hint="в системе"
-            icon={<UserRound />}
-            accent="primary"
-          />
-        </Link>
-        <Link to="/teams" className="group">
-          <StatCardLink
-            label="Команды"
-            value={data.counts.teams}
-            hint="составов"
-            icon={<Users />}
-            accent="success"
-          />
-        </Link>
-        <Link to="/coaches" className="group">
-          <StatCardLink
-            label="Тренеры"
-            value={data.counts.coaches}
-            hint="в штабе"
-            icon={<ClipboardList />}
-            accent="warning"
-          />
-        </Link>
-        <Link to={isStaff ? "/attendance" : "/stats"} className="group">
-          <StatCardLink
-            label="Посещаемость"
-            value={`${data.attendanceRate}%`}
-            hint="средняя"
-            icon={<UserCheck />}
-            accent="primary"
-          />
-        </Link>
-      </div>
-
-      <StatStrip>
-        <StatStripItem label="Очки сезона" value={data.clubStats.points} hint="гол + пас" />
-        <StatStripItem label="Голы" value={data.clubStats.goals} hint={`${data.clubStats.games} матчей`} />
-        <StatStripItem label="Передачи" value={data.clubStats.assists} />
-        <StatStripItem
-          label="Штрафные минуты"
-          value={data.clubStats.penaltyMinutes}
-          hint="2 мин × нарушение"
+      <Reveal>
+        <PageHeader
+          eyebrow={`Сезон ${data.season}`}
+          title={`${greeting()}, ${me?.user.firstName ?? "тренер"}`}
+          description={`Оперативная сводка клуба «${me?.club.name ?? "RINKLY"}»: состав, расписание, результаты и активность.`}
+          actions={
+            <>
+              <Badge variant="primary" dot>
+                {data.counts.upcomingTrainings} тренировок впереди
+              </Badge>
+              <Link
+                to="/schedule"
+                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                <CalendarDays className="size-4" />
+                Расписание
+              </Link>
+            </>
+          }
         />
-      </StatStrip>
+      </Reveal>
+
+      <Reveal delay={0.06}>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Link to="/players" className="group">
+            <StatCardLink
+              label="Игроки"
+              value={data.counts.players}
+              hint="в системе"
+              icon={<UserRound />}
+              accent="primary"
+            />
+          </Link>
+          <Link to="/teams" className="group">
+            <StatCardLink
+              label="Команды"
+              value={data.counts.teams}
+              hint="составов"
+              icon={<Users />}
+              accent="success"
+            />
+          </Link>
+          <Link to="/coaches" className="group">
+            <StatCardLink
+              label="Тренеры"
+              value={data.counts.coaches}
+              hint="в штабе"
+              icon={<ClipboardList />}
+              accent="warning"
+            />
+          </Link>
+          <Link to={isStaff ? "/attendance" : "/stats"} className="group">
+            <StatCardLink
+              label="Посещаемость"
+              value={`${data.attendanceRate}%`}
+              hint="средняя"
+              icon={<UserCheck />}
+              accent="primary"
+            />
+          </Link>
+        </div>
+      </Reveal>
+
+      <Reveal delay={0.1}>
+        <StatStrip>
+          <StatStripItem label="Очки сезона" value={data.clubStats.points} hint="гол + пас" />
+          <StatStripItem label="Голы" value={data.clubStats.goals} hint={`${data.clubStats.games} матчей`} />
+          <StatStripItem label="Передачи" value={data.clubStats.assists} />
+          <StatStripItem
+            label="Штрафные минуты"
+            value={data.clubStats.penaltyMinutes}
+            hint="2 мин × нарушение"
+          />
+        </StatStrip>
+      </Reveal>
 
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <ChartCard
@@ -280,30 +300,54 @@ export function DashboardPage() {
 
           <Card>
             <CardHeader className="pb-2">
-              <CardTitle>Результаты</CardTitle>
+              <CardTitle>Результаты сезона</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-baseline justify-between">
                 <span className="tabular text-[26px] font-semibold">{winRate}%</span>
-                <span className="text-[11px] text-ink-dim">побед в сезоне</span>
+                <span className="text-[11px] text-ink-dim">побед · {record.played} матчей</span>
               </div>
               <Progress value={winRate} />
               <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                 <div className="rounded-md border border-border bg-surface/40 py-2">
-                  <p className="tabular text-[15px] font-semibold text-success">{data.wins}</p>
+                  <p className="tabular text-[15px] font-semibold text-success">
+                    <AnimatedNumber value={record.wins} />
+                  </p>
                   <p className="text-[10px] uppercase tracking-wider text-ink-dim">победы</p>
                 </div>
                 <div className="rounded-md border border-border bg-surface/40 py-2">
-                  <p className="tabular text-[15px] font-semibold text-warning">
-                    {data.completedMatches - data.wins}
+                  <p className="tabular text-[15px] font-semibold text-ink-soft">
+                    <AnimatedNumber value={record.draws} />
                   </p>
-                  <p className="text-[10px] uppercase tracking-wider text-ink-dim">не выиграли</p>
+                  <p className="text-[10px] uppercase tracking-wider text-ink-dim">ничьи</p>
                 </div>
                 <div className="rounded-md border border-border bg-surface/40 py-2">
-                  <p className="tabular text-[15px] font-semibold">{data.completedMatches}</p>
-                  <p className="text-[10px] uppercase tracking-wider text-ink-dim">матчей</p>
+                  <p className="tabular text-[15px] font-semibold text-[#E86A6A]">
+                    <AnimatedNumber value={record.losses + record.otLosses} />
+                  </p>
+                  <p className="text-[10px] uppercase tracking-wider text-ink-dim">
+                    поражения{record.otLosses > 0 ? ` (+${record.otLosses} ОТ)` : ""}
+                  </p>
                 </div>
               </div>
+              {data.recentMatches.length > 0 ? (
+                <ul className="space-y-1 pt-1">
+                  {data.recentMatches.slice(0, 3).map((match) => (
+                    <li
+                      key={match.id}
+                      className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-[12px] transition-colors hover:bg-surface/50"
+                    >
+                      <ResultPill outcome={match.outcome} overtime={match.overtime} />
+                      <span className="min-w-0 flex-1 truncate text-ink-soft">
+                        {match.isHome ? "Дома" : "В гостях"} · {match.opponent}
+                      </span>
+                      <span className="tabular font-semibold">
+                        {match.ourScore}:{match.opponentScore}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </CardContent>
           </Card>
         </div>
@@ -381,7 +425,10 @@ export function DashboardPage() {
                         {match.team.name} · {match.location}
                       </p>
                     </div>
-                    <Badge variant={statusVariant(match.status)}>{STATUS_LABELS[match.status]}</Badge>
+                    <Badge variant={statusVariant(match.status)}>
+                      {match.status === "LIVE" ? <span className="live-dot size-1.5 rounded-full bg-current" aria-hidden /> : null}
+                      {STATUS_LABELS[match.status]}
+                    </Badge>
                   </li>
                 ))}
               </ul>
@@ -523,7 +570,11 @@ function StatCardLink({
         <div className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-dim">{label}</p>
           <div className="flex items-end gap-2">
-            <span className="tabular text-[26px] font-semibold leading-none">{value}</span>
+            {typeof value === "number" ? (
+              <AnimatedNumber value={value} className="text-[26px] font-semibold leading-none" />
+            ) : (
+              <span className="tabular text-[26px] font-semibold leading-none">{value}</span>
+            )}
             <span className="pb-0.5 text-[11px] text-ink-dim">{hint}</span>
           </div>
         </div>

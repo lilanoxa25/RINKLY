@@ -48,6 +48,7 @@ export const createMatchSchema = z.object({
   isHome: z.boolean().default(true),
   homeScore: z.coerce.number().int().min(0).max(99).default(0),
   awayScore: z.coerce.number().int().min(0).max(99).default(0),
+  overtime: z.boolean().optional(),
   notes: optionalText(1000),
 });
 

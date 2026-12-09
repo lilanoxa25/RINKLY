@@ -45,7 +45,8 @@ export async function listTeams(clubId: string, query: PageQuery) {
 
   const stats = await prisma.playerStatistics.groupBy({
     by: ["playerId"],
-    where: { clubId, season },
+    // Только сезонные агрегаты (matchId = null) — см. match-stats.service.
+    where: { clubId, season, matchId: null },
     _sum: { goals: true, assists: true, gamesPlayed: true },
   });
 
@@ -99,7 +100,8 @@ export async function getTeam(clubId: string, teamId: string) {
 
   const stats = await prisma.playerStatistics.groupBy({
     by: ["playerId"],
-    where: { clubId, season, player: { teamId } },
+    // Только сезонные агрегаты (matchId = null) — см. match-stats.service.
+    where: { clubId, season, matchId: null, player: { teamId } },
     _sum: { goals: true, assists: true, gamesPlayed: true, penaltyMinutes: true },
   });
 

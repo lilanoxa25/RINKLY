@@ -169,4 +169,56 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* Тонкая светящаяся верхняя кромка карточки — единственный «премиальный» приём */
+  .card-glow {
+    position: relative;
+  }
+  .card-glow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(180deg, hsl(var(--primary) / 0.35), transparent 45%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+
+  /* Пульс индикатора «идёт матч» */
+  .live-dot {
+    position: relative;
+  }
+  .live-dot::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+    border-radius: 999px;
+    border: 1px solid hsl(var(--warning) / 0.7);
+    animation: live-ring 1.8s ease-in-out infinite;
+  }
+  @keyframes live-ring {
+    0% { transform: scale(0.7); opacity: 1; }
+    100% { transform: scale(1.6); opacity: 0; }
+  }
+}
+
+/* Вестибулярная безопасность: при reduced-motion убираем движение,
+   оставляя только прозрачность. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .live-dot::after {
+    animation: none !important;
+    display: none;
+  }
 }

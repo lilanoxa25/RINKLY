@@ -2,7 +2,8 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { HttpError } from "../lib/http-error";
-import { logActivity } from "../lib/activity";
+import { logActivity, notifyUsers } from "../lib/activity";
+import { reconcilePlayerAggregates, syncMatchStats } from "./match-stats.service";
 import { buildPagination, skip } from "../utils/format";
 import type { PageQuery } from "../validators/query.validators";
 import type { createMatchSchema, updateMatchSchema } from "../validators/ops.validators";
@@ -28,6 +29,42 @@ function outcome(match: {
   if (ours > theirs) return "WIN";
   if (ours < theirs) return "LOSS";
   return "DRAW";
+}
+
+/** Русская формулировка результата матча — единая для уведомлений и ленты. */
+function outcomeLabel(result: "WIN" | "LOSS" | "DRAW"): string {
+  if (result === "WIN") return "Победа";
+  if (result === "LOSS") return "Поражение";
+  return "Ничья";
+}
+
+/** Уведомляем игроков команды (с привязанным аккаунтом) о результате матча. */
+async function notifyMatchResult(clubId: string, match: {
+  teamId: string;
+  opponent: string;
+  isHome: boolean;
+  homeScore: number;
+  awayScore: number;
+  overtime: boolean;
+}, result: "WIN" | "LOSS" | "DRAW") {
+  const team = await prisma.team.findUnique({
+    where: { id: match.teamId },
+    select: { name: true },
+  });
+  const players = await prisma.player.findMany({
+    where: { clubId, teamId: match.teamId, userId: { not: null } },
+    select: { userId: true },
+  });
+  const suffix = match.overtime && result === "LOSS" ? " (ОТ)" : "";
+  await notifyUsers(
+    clubId,
+    players.map((player) => player.userId).filter((id): id is string => Boolean(id)),
+    {
+    title: "Опубликован результат матча",
+    message: `${team?.name ?? "Команда"} ${match.homeScore}:${match.awayScore} «${match.opponent}» — ${outcomeLabel(result)}${suffix}`,
+    type: result === "WIN" ? "success" : result === "LOSS" ? "danger" : "info",
+    link: "/matches",
+  });
 }
 
 export async function listMatches(clubId: string, query: PageQuery) {
@@ -145,10 +182,20 @@ export async function createMatch(clubId: string, userId: string, input: CreateM
       isHome: input.isHome,
       homeScore: input.homeScore,
       awayScore: input.awayScore,
+      overtime: input.overtime ?? false,
       notes: input.notes || null,
     },
     include: { team: { select: { id: true, name: true, color: true } } },
   });
+
+  // Матч создан сразу с результатом — начисляем статистику и уведомляем команду.
+  if (match.status === "COMPLETED") {
+    const result = outcome(match);
+    if (result) {
+      await syncMatchStats(match);
+      await notifyMatchResult(clubId, match, result);
+    }
+  }
 
   await logActivity({
     clubId,
@@ -183,13 +230,34 @@ export async function updateMatch(
       ...(input.isHome !== undefined ? { isHome: input.isHome } : {}),
       ...(input.homeScore !== undefined ? { homeScore: input.homeScore } : {}),
       ...(input.awayScore !== undefined ? { awayScore: input.awayScore } : {}),
+      ...(input.overtime !== undefined ? { overtime: input.overtime } : {}),
       ...(input.notes !== undefined ? { notes: input.notes || null } : {}),
     },
     include: { team: { select: { id: true, name: true, color: true } } },
   });
 
+  const wasCompleted = existing.status === "COMPLETED";
+  const isCompleted = match.status === "COMPLETED";
   const scoreChanged =
-    input.homeScore !== undefined || input.awayScore !== undefined || input.status !== undefined;
+    input.homeScore !== undefined ||
+    input.awayScore !== undefined ||
+    input.status !== undefined ||
+    input.overtime !== undefined;
+
+  if (isCompleted && scoreChanged) {
+    // Автоматическое начисление статистики. Per-match строки уникальны по
+    // (playerId, matchId), агрегаты пересчитываются — повторное сохранение
+    // результата не задваивает очки.
+    await syncMatchStats(match);
+
+    const result = outcome(match);
+    const scoreEdited =
+      (input.homeScore !== undefined && input.homeScore !== existing.homeScore) ||
+      (input.awayScore !== undefined && input.awayScore !== existing.awayScore);
+    if (result && (!wasCompleted || scoreEdited)) {
+      await notifyMatchResult(clubId, match, result);
+    }
+  }
 
   await logActivity({
     clubId,
@@ -209,7 +277,20 @@ export async function deleteMatch(clubId: string, userId: string, matchId: strin
   const match = await prisma.match.findFirst({ where: { id: matchId, clubId } });
   if (!match) throw HttpError.notFound("Матч не найден");
 
+  // Собираем игроков, чья per-match статистика привязана к матчу, чтобы
+  // пересчитать сезонные агрегаты после удаления.
+  const affected = await prisma.playerStatistics.findMany({
+    where: { clubId, matchId },
+    select: { playerId: true },
+    distinct: ["playerId"],
+  });
+
   await prisma.match.delete({ where: { id: matchId } });
+  await reconcilePlayerAggregates(
+    clubId,
+    affected.map((row) => row.playerId),
+    { force: true },
+  );
   await logActivity({
     clubId,
     userId,

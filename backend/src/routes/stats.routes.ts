@@ -10,6 +10,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get("/", validate({ query: statsQuerySchema }), asyncHandler(controller.leaderboard));
+router.get("/standings", asyncHandler(controller.standings));
 router.post(
   "/records",
   requireRole("ADMIN", "COACH"),

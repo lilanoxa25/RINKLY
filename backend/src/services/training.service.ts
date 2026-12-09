@@ -137,6 +137,27 @@ export async function createTraining(
     message: `Запланирована тренировка «${training.title}» (${team.name})`,
   });
 
+  // Автоматическое уведомление игрокам команды о новой тренировке.
+  const teamPlayers = await prisma.player.findMany({
+    where: { clubId, teamId: input.teamId, userId: { not: null } },
+    select: { userId: true },
+  });
+  await notifyUsers(
+    clubId,
+    teamPlayers.map((player) => player.userId).filter((id): id is string => Boolean(id)),
+    {
+      title: "Новая тренировка",
+      message: `«${training.title}» — ${training.startsAt.toLocaleString("ru-RU", {
+        day: "numeric",
+        month: "long",
+        hour: "2-digit",
+        minute: "2-digit",
+      })}, ${training.location}`,
+      type: "info",
+      link: "/schedule",
+    },
+  );
+
   return training;
 }
 

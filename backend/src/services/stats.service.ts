@@ -3,6 +3,7 @@ import { prisma } from "../lib/prisma";
 import { HttpError } from "../lib/http-error";
 import { logActivity } from "../lib/activity";
 import { currentSeason } from "./dashboard.service";
+import { reconcilePlayerAggregates } from "./match-stats.service";
 import type { createStatRecordSchema } from "../validators/ops.validators";
 import type { z } from "zod";
 
@@ -17,9 +18,13 @@ interface StatsFilter {
 
 export async function getLeaderboard(clubId: string, filter: StatsFilter) {
   const season = filter.season || currentSeason();
+  // Читаем только сезонные агрегированные строки (matchId = null). Per-match
+  // строки — это поток событий одного матча; их сумма уже свёрнута в агрегат
+  // сервисом match-stats, поэтому смешивать их нельзя (двойной счёт).
   const where: Prisma.PlayerStatisticsWhereInput = {
     clubId,
     season,
+    matchId: null,
     ...(filter.teamId ? { player: { teamId: filter.teamId } } : {}),
     ...(filter.from || filter.to
       ? {
@@ -112,7 +117,6 @@ export async function getLeaderboard(clubId: string, filter: StatsFilter) {
     where,
     _sum: { goals: true, assists: true },
   });
-
   const teamPlayers = await prisma.player.findMany({
     where: { clubId, id: { in: teamTotals.map((row) => row.playerId) } },
     select: { id: true, team: { select: { id: true, name: true, color: true } } },
@@ -152,6 +156,9 @@ export async function saveStatRecord(
   if (input.matchId) {
     const match = await prisma.match.findFirst({ where: { id: input.matchId, clubId } });
     if (!match) throw HttpError.badRequest("Матч не найден в этом клубе");
+    if (match.status !== "COMPLETED") {
+      throw HttpError.badRequest("Статистика вносится только по завершённым матчам");
+    }
   }
 
   const existingRecord = await prisma.playerStatistics.findFirst({
@@ -183,6 +190,13 @@ export async function saveStatRecord(
         },
       });
 
+  // Per-match строка — поток событий: сворачиваем её в сезонный агрегат.
+  // Агрегат пересчитывается, а не инкрементируется — повторное сохранение
+  // или правка одного матча не задваивает очки.
+  if (input.matchId) {
+    await reconcilePlayerAggregates(clubId, [input.playerId]);
+  }
+
   await logActivity({
     clubId,
     userId,
@@ -207,4 +221,114 @@ export async function getPlayerStatHistory(clubId: string, playerId: string) {
   });
 
   return { playerId, stats };
+}
+
+/**
+ * Турнирная таблица команд клуба за сезон. Рассчитывается автоматически из
+ * завершённых матчей (производные данные, а не накопитель — редактирование
+ * результата автоматически корректирует таблицу, задвоение невозможно).
+ *
+ * Регламент: победа — 2 очка, ничья — 1, поражение в основное время — 0,
+ * поражение в овертайме/по буллитам — 1 (флаг overtime).
+ */
+export async function getStandings(clubId: string, seasonInput?: string) {
+  const season = seasonInput || currentSeason();
+
+  const teams = await prisma.team.findMany({
+    where: { clubId },
+    select: { id: true, name: true, color: true, category: true },
+    orderBy: { createdAt: "asc" },
+  });
+  if (teams.length === 0) return { season, standings: [] };
+
+  const matches = await prisma.match.findMany({
+    where: { clubId, status: "COMPLETED", teamId: { in: teams.map((team) => team.id) } },
+    select: {
+      teamId: true,
+      isHome: true,
+      homeScore: true,
+      awayScore: true,
+      overtime: true,
+      startsAt: true,
+    },
+  });
+
+  interface Row {
+    id: string;
+    name: string;
+    color: string | null;
+    category: string;
+    gamesPlayed: number;
+    wins: number;
+    losses: number;
+    draws: number;
+    otLosses: number;
+    goalsFor: number;
+    goalsAgainst: number;
+    points: number;
+    form: ("W" | "L" | "D")[];
+  }
+
+  const table = new Map<string, Row>();
+  for (const team of teams) {
+    table.set(team.id, {
+      id: team.id,
+      name: team.name,
+      color: team.color,
+      category: team.category,
+      gamesPlayed: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      otLosses: 0,
+      goalsFor: 0,
+      goalsAgainst: 0,
+      points: 0,
+      form: [],
+    });
+  }
+
+  for (const match of matches) {
+    const row = table.get(match.teamId);
+    if (!row) continue;
+    const ours = match.isHome ? match.homeScore : match.awayScore;
+    const theirs = match.isHome ? match.awayScore : match.homeScore;
+    row.gamesPlayed += 1;
+    row.goalsFor += ours;
+    row.goalsAgainst += theirs;
+    if (ours > theirs) {
+      row.wins += 1;
+      row.points += 2;
+      row.form.push("W");
+    } else if (ours < theirs) {
+      if (match.overtime) {
+        row.otLosses += 1;
+        row.points += 1;
+      } else {
+        row.losses += 1;
+      }
+      row.form.push("L");
+    } else {
+      row.draws += 1;
+      row.points += 1;
+      row.form.push("D");
+    }
+  }
+
+  const standings = Array.from(table.values())
+    .map((row) => ({
+      ...row,
+      goalDiff: row.goalsFor - row.goalsAgainst,
+      form: row.form.slice(-5),
+    }))
+    .sort(
+      (a, b) =>
+        b.points - a.points ||
+        b.goalDiff - a.goalDiff ||
+        b.goalsFor - a.goalsFor ||
+        a.name.localeCompare(b.name, "ru"),
+    )
+    .map((row, index) => ({ ...row, rank: index + 1 }));
+
+  return { season, standings };
 }

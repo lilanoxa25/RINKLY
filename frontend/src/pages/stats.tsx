@@ -28,7 +28,7 @@ import {
 import { toast } from "sonner";
 import { api, ApiError, buildQuery, downloadFile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatNumber, POSITION_LABELS } from "@/lib/format";
+import { currentSeason, formatNumber, POSITION_LABELS } from "@/lib/format";
 import { cn, initials } from "@/lib/utils";
 import {
   Avatar,
@@ -67,7 +67,15 @@ import { PageHeader } from "@/components/layout/page-header";
 import { StatStrip, StatStripItem } from "@/components/shared/stat-card";
 import { ChartCard } from "@/components/shared/chart-card";
 import { EmptyState } from "@/components/shared/empty-state";
-import type { LeaderboardResponse, ListResponse, Match, PlayerListItem, Team } from "@/types";
+import { Reveal } from "@/components/shared/motion";
+import type {
+  LeaderboardResponse,
+  ListResponse,
+  Match,
+  PlayerListItem,
+  StandingsResponse,
+  Team,
+} from "@/types";
 
 const statSchema = z.object({
   playerId: z.string().min(1, "Выберите игрока"),
@@ -95,12 +103,6 @@ const SORT_TABS: Array<{ value: SortKey; label: string }> = [
 
 const CHART_COLORS = ["#4CC2FF", "#4ADE80", "#FBBF24", "#F87171", "#A78BFA", "#22D3EE"];
 
-function currentSeason() {
-  const now = new Date();
-  const start = now.getMonth() + 1 >= 7 ? now.getFullYear() : now.getFullYear() - 1;
-  return `${start}/${String(start + 1).slice(2)}`;
-}
-
 export function StatsPage() {
   const { hasRole } = useAuth();
   const canEdit = hasRole("ADMIN", "COACH");
@@ -116,6 +118,11 @@ export function StatsPage() {
   const { data, isLoading } = useQuery({
     queryKey: ["stats", { season, teamId }],
     queryFn: () => api<LeaderboardResponse>(`/stats${buildQuery({ season, teamId })}`),
+  });
+
+  const { data: standings } = useQuery({
+    queryKey: ["standings", season],
+    queryFn: () => api<StandingsResponse>(`/stats/standings${buildQuery({ season })}`),
   });
 
   const { data: teams } = useQuery({
@@ -208,18 +215,120 @@ export function StatsPage() {
         </div>
       </div>
 
-      {data ? (
+      <Reveal>
+        <Card className="card-glow overflow-hidden">
+          <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
+            <div>
+              <CardTitle>Турнирная таблица</CardTitle>
+              <p className="mt-0.5 text-[11.5px] text-ink-dim">
+                Рассчитывается автоматически из завершённых матчей · победа 2 очка, ничья 1,
+                поражение в ОТ 1
+              </p>
+            </div>
+            <Link to="/matches" className="text-[11.5px] text-primary hover:underline">
+              Матчи
+            </Link>
+          </CardHeader>
+          <CardContent className="px-0 pb-0">
+            {!standings || standings.standings.length === 0 ? (
+              <div className="border-t border-border px-4 py-6 text-center text-[12.5px] text-ink-dim">
+                Нет завершённых матчей в сезоне {standings?.season ?? season}
+              </div>
+            ) : (
+              <div className="overflow-x-auto border-t border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">#</TableHead>
+                      <TableHead>Команда</TableHead>
+                      <TableHead className="text-right">И</TableHead>
+                      <TableHead className="text-right">В</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Н</TableHead>
+                      <TableHead className="text-right">П</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">ПОТ</TableHead>
+                      <TableHead className="hidden text-right sm:table-cell">Ш</TableHead>
+                      <TableHead className="hidden text-right md:table-cell">±</TableHead>
+                      <TableHead className="hidden text-right lg:table-cell">Форма</TableHead>
+                      <TableHead className="text-right">О</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {standings.standings.map((row) => (
+                      <TableRow key={row.id}>
+                        <TableCell className="tabular text-[11.5px] text-ink-dim">{row.rank}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="size-2 shrink-0 rounded-full"
+                              style={{ backgroundColor: row.color ?? "#4CC2FF" }}
+                            />
+                            <span className="truncate text-[12.5px] font-medium">{row.name}</span>
+                          </div>
+                        </TableCell>
+                        <TableCell className="tabular text-right">{row.gamesPlayed}</TableCell>
+                        <TableCell className="tabular text-right text-success">{row.wins}</TableCell>
+                        <TableCell className="tabular hidden text-right sm:table-cell">{row.draws}</TableCell>
+                        <TableCell className="tabular text-right text-[#E86A6A]">
+                          {row.losses + row.otLosses}
+                        </TableCell>
+                        <TableCell className="tabular hidden text-right text-[11.5px] text-ink-dim md:table-cell">
+                          {row.otLosses}
+                        </TableCell>
+                        <TableCell className="tabular hidden text-right text-[11.5px] text-ink-soft sm:table-cell">
+                          {row.goalsFor}:{row.goalsAgainst}
+                        </TableCell>
+                        <TableCell
+                          className={cn(
+                            "tabular hidden text-right sm:table-cell",
+                            row.goalDiff > 0 ? "text-success" : row.goalDiff < 0 ? "text-[#E86A6A]" : "text-ink-soft",
+                          )}
+                        >
+                          {row.goalDiff > 0 ? "+" : ""}
+                          {row.goalDiff}
+                        </TableCell>
+                        <TableCell className="hidden text-right lg:table-cell">
+                          <span className="inline-flex justify-end gap-1">
+                            {row.form.map((item, index) => (
+                              <span
+                                key={index}
+                                className={cn(
+                                  "tabular inline-flex size-5 items-center justify-center rounded-sm text-[9px] font-bold",
+                                  item === "W" && "bg-success/15 text-success",
+                                  item === "L" && "bg-destructive/15 text-destructive",
+                                  item === "D" && "bg-secondary text-ink-soft",
+                                )}
+                                title={item === "W" ? "Победа" : item === "L" ? "Поражение" : "Ничья"}
+                              >
+                                {item === "W" ? "В" : item === "L" ? "П" : "Н"}
+                              </span>
+                            ))}
+                          </span>
+                        </TableCell>
+                        <TableCell className="tabular text-right font-semibold text-primary">
+                          {row.points}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </Reveal>
+
+      <Reveal delay={0.05}>
         <StatStrip>
-          <StatStripItem label="Очки клуба" value={formatNumber(data.totals.points)} hint="гол + пас" />
-          <StatStripItem label="Голы" value={formatNumber(data.totals.goals)} />
-          <StatStripItem label="Передачи" value={formatNumber(data.totals.assists)} />
+          <StatStripItem label="Очки клуба" value={formatNumber(data?.totals.points ?? 0)} hint="гол + пас" />
+          <StatStripItem label="Голы" value={formatNumber(data?.totals.goals ?? 0)} />
+          <StatStripItem label="Передачи" value={formatNumber(data?.totals.assists ?? 0)} />
           <StatStripItem
             label="Штрафные минуты"
-            value={formatNumber(data.totals.penaltyMinutes)}
-            hint={`${formatNumber(data.totals.games)} матчей`}
+            value={formatNumber(data?.totals.penaltyMinutes ?? 0)}
+            hint={`${formatNumber(data?.totals.games ?? 0)} матчей`}
           />
         </StatStrip>
-      ) : null}
+      </Reveal>
 
       {isLoading ? (
         <div className="space-y-3">
