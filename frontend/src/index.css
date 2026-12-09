@@ -204,6 +204,135 @@
     0% { transform: scale(0.7); opacity: 1; }
     100% { transform: scale(1.6); opacity: 0; }
   }
+
+  /* ── «Ледяной свет» — сигнатурный слой RINKLY ─────────────────────── */
+
+  /* Живой фон: два медленно дрейфующих ледяных пятна */
+  .ambient-glow {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .ambient-glow::before,
+  .ambient-glow::after {
+    content: "";
+    position: absolute;
+    width: 62vmax;
+    height: 62vmax;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.55;
+  }
+  .ambient-glow::before {
+    top: -28vmax;
+    left: -14vmax;
+    background: radial-gradient(circle, hsl(var(--primary) / 0.13), transparent 62%);
+    animation: drift-a 26s ease-in-out infinite alternate;
+  }
+  .ambient-glow::after {
+    bottom: -30vmax;
+    right: -18vmax;
+    background: radial-gradient(circle, hsl(199 90% 50% / 0.09), transparent 60%);
+    animation: drift-b 32s ease-in-out infinite alternate;
+  }
+  @keyframes drift-a {
+    from { transform: translate(0, 0) scale(1); }
+    to   { transform: translate(9vmax, 6vmax) scale(1.12); }
+  }
+  @keyframes drift-b {
+    from { transform: translate(0, 0) scale(1.08); }
+    to   { transform: translate(-8vmax, -5vmax) scale(1); }
+  }
+
+  /* Диагональный световой блик, проходящий по панели раз в 7 секунд */
+  .sheen {
+    position: relative;
+    overflow: hidden;
+  }
+  .sheen::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      105deg,
+      transparent 30%,
+      hsl(var(--primary) / 0.09) 46%,
+      hsl(199 100% 85% / 0.14) 50%,
+      transparent 64%
+    );
+    transform: translateX(-120%);
+    animation: sheen-sweep 7s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+    animation-delay: 1.2s;
+    pointer-events: none;
+  }
+  @keyframes sheen-sweep {
+    0%, 55%   { transform: translateX(-120%); }
+    100%      { transform: translateX(120%); }
+  }
+
+  /* Ледяной градиент на крупных заголовках и цифрах */
+  .text-ice {
+    background: linear-gradient(
+      180deg,
+      hsl(210 60% 98%),
+      hsl(199 100% 78%) 55%,
+      hsl(199 100% 62%)
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Radar-ping для PULSE */
+  .ping {
+    position: relative;
+  }
+  .ping::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    border: 1px solid hsl(var(--primary) / 0.6);
+    animation: ping-ring 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  }
+  @keyframes ping-ring {
+    0%   { transform: scale(0.8); opacity: 0.9; }
+    70%  { transform: scale(1.5); opacity: 0; }
+    100% { transform: scale(1.5); opacity: 0; }
+  }
+
+  /* Световой блик на primary-кнопке при наведении */
+  .btn-shine {
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-shine::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -80%;
+    width: 55%;
+    background: linear-gradient(105deg, transparent, hsl(210 60% 100% / 0.32), transparent);
+    transform: skewX(-18deg);
+    transition: left 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .btn-shine:hover::after {
+    left: 125%;
+  }
+
+  /* Подъём карточки при наведении (только compositor-свойства) */
+  .card-lift {
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s, box-shadow 0.25s;
+  }
+  .card-lift:hover {
+    transform: translateY(-3px);
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: 0 14px 34px -18px hsl(199 100% 60% / 0.28);
+  }
 }
 
 /* Вестибулярная безопасность: при reduced-motion убираем движение,
@@ -220,5 +349,18 @@
   .live-dot::after {
     animation: none !important;
     display: none;
+  }
+  .ambient-glow::before,
+  .ambient-glow::after {
+    animation: none !important;
+  }
+  .sheen::after,
+  .ping::after,
+  .btn-shine::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .card-lift:hover {
+    transform: none;
   }
 }

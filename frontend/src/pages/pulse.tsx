@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
   CalendarDays,
@@ -21,7 +22,6 @@ import { api } from "@/lib/api";
 import { formatShortDate, formatTime, formatRelative, humanDay } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Badge, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@/components/ui";
-import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Reveal } from "@/components/shared/motion";
 import { ResultPill } from "@/components/shared/result-pill";
@@ -40,6 +40,7 @@ const KIND_META: Record<PulseKind, { icon: React.ReactNode; tone: string }> = {
 };
 
 export function PulsePage() {
+  const reduce = useReducedMotion();
   const { data: pulse, isLoading } = useQuery({
     queryKey: ["pulse"],
     queryFn: () => api<PulseResponse>("/pulse"),
@@ -54,7 +55,10 @@ export function PulsePage() {
   if (isLoading) {
     return (
       <div className="space-y-5">
-        <PageHeader title="RINKLY PULSE" description="Центр активности клуба" />
+        <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight">
+          <span className="text-foreground">RINKLY </span>
+          <span className="text-ice">PULSE</span>
+        </h1>
         <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
           <Skeleton className="h-96 rounded-lg" />
           <Skeleton className="h-96 rounded-lg" />
@@ -68,16 +72,27 @@ export function PulsePage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        eyebrow={pulse ? `Обновлено ${formatRelative(pulse.generatedAt)}` : undefined}
-        title="RINKLY PULSE"
-        description="Живой центр активности клуба: события, результаты и напоминания — собраны из реальных данных."
-        actions={
-          <Badge variant="primary" dot className="px-3 py-1">
+      <Reveal>
+        <div className="flex flex-col gap-4 border-b border-border/70 pb-5 sm:flex-row sm:items-end sm:justify-between">
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-primary/80">
+              <Radar className="ping size-3.5 rounded-full" />
+              {pulse ? `Обновлено ${formatRelative(pulse.generatedAt)}` : "Центр активности"}
+            </p>
+            <h1 className="font-display text-[30px] font-bold leading-tight tracking-tight sm:text-[34px]">
+              <span className="text-foreground">RINKLY </span>
+              <span className="text-ice">PULSE</span>
+            </h1>
+            <p className="max-w-xl text-[12.5px] leading-relaxed text-ink-soft">
+              Живой центр активности клуба: события, результаты и напоминания — собраны из
+              реальных данных.
+            </p>
+          </div>
+          <Badge variant="primary" dot className="ping w-fit px-3 py-1">
             {upcomingCount} событий впереди
           </Badge>
-        }
-      />
+        </div>
+      </Reveal>
 
       {weekly ? <WeeklyDigest summary={weekly} /> : null}
 
@@ -105,7 +120,14 @@ export function PulsePage() {
               ) : (
                 <ul className="space-y-1">
                   {pulse.feed.map((event, index) => (
-                    <FeedRow key={event.id} event={event} highlight={index === 0} />
+                    <motion.li
+                      key={event.id}
+                      initial={reduce ? { opacity: 0 } : { opacity: 0, x: -10 }}
+                      animate={reduce ? { opacity: 1 } : { opacity: 1, x: 0 }}
+                      transition={{ duration: 0.35, delay: Math.min(index * 0.04, 0.4), ease: [0.16, 1, 0.3, 1] }}
+                    >
+                      <FeedRow event={event} highlight={index === 0} />
+                    </motion.li>
                   ))}
                 </ul>
               )}
@@ -236,7 +258,7 @@ function FeedRow({ event, highlight }: { event: PulseEvent; highlight?: boolean 
   const content = (
     <span
       className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-md border [&_svg]:size-3.5",
+        "flex size-8 shrink-0 items-center justify-center rounded-md border transition-transform duration-200 group-hover:-translate-y-0.5 [&_svg]:size-3.5",
         meta.tone,
       )}
     >
@@ -259,12 +281,12 @@ function FeedRow({ event, highlight }: { event: PulseEvent; highlight?: boolean 
   );
 
   return (
-    <li>
+    <div>
       {event.link ? (
         <Link
           to={event.link}
           className={cn(
-            "flex items-center gap-2.5 rounded-md px-2 py-2.5 transition-colors hover:bg-surface/60",
+            "group flex items-center gap-2.5 rounded-md px-2 py-2.5 transition-colors hover:bg-surface/60",
             highlight && "bg-primary/[0.04]",
           )}
         >
@@ -273,7 +295,7 @@ function FeedRow({ event, highlight }: { event: PulseEvent; highlight?: boolean 
       ) : (
         <div className="flex items-center gap-2.5 px-2 py-2.5">{inner}</div>
       )}
-    </li>
+    </div>
   );
 }
 

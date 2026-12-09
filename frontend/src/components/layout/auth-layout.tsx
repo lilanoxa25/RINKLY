@@ -16,7 +16,7 @@ export function AuthLayout({
 }) {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
-      <aside className="relative hidden overflow-hidden border-r border-border bg-[#070B10] lg:flex lg:flex-col">
+      <aside className="sheen relative hidden overflow-hidden border-r border-border bg-[#070B10] lg:flex lg:flex-col">
         <div className="rink-pattern absolute inset-0 opacity-70" aria-hidden />
         <div className="absolute inset-x-0 top-0 h-px ice-line" aria-hidden />
 

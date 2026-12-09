@@ -218,7 +218,7 @@ export function PlayerDnaPage() {
                   <Dna className="size-3.5 text-primary" /> PLAYER DNA
                 </p>
                 <h1 className="mt-1 truncate font-display text-[24px] font-bold leading-tight">
-                  {player.firstName} {player.lastName}
+                  {player.firstName} <span className="text-ice">{player.lastName}</span>
                 </h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11.5px] text-ink-soft">
                   <span>{POSITION_LABELS[player.position]}</span>

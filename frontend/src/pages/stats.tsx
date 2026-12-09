@@ -360,7 +360,7 @@ export function StatsPage() {
                 key={row.playerId}
                 className={cn(
                   "relative overflow-hidden rounded-lg border bg-card p-4",
-                  index === 0 ? "border-primary/35" : "border-border",
+                  index === 0 ? "sheen border-primary/35" : "border-border",
                 )}
               >
                 <span

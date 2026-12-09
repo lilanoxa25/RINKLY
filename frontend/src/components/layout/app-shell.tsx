@@ -141,6 +141,7 @@ export function AppShell() {
 
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[252px_1fr]">
+      <div className="ambient-glow" aria-hidden />
       <Sidebar className="sticky top-0 hidden h-screen lg:flex" />
       <div className="flex min-h-screen flex-col">
         <Topbar
@@ -286,7 +287,11 @@ function Topbar({
   }, [location.pathname]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/95 px-4 backdrop-blur sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-border/70 bg-background/80 px-4 backdrop-blur-md sm:px-6 lg:px-8">
+      <div
+        className="ice-line pointer-events-none absolute inset-x-0 bottom-0 h-px opacity-60"
+        aria-hidden
+      />
       <Button
         variant="ghost"
         size="icon-sm"

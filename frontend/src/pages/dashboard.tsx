@@ -1,5 +1,7 @@
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { motion, useReducedMotion } from "framer-motion";
 import {
   Area,
   AreaChart,
@@ -32,7 +34,6 @@ import {
   STATUS_LABELS,
 } from "@/lib/format";
 import { Badge, Card, CardContent, CardHeader, CardTitle, Progress, statusVariant } from "@/components/ui";
-import { PageHeader } from "@/components/layout/page-header";
 import { StatStrip, StatStripItem } from "@/components/shared/stat-card";
 import { ChartCard } from "@/components/shared/chart-card";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -80,16 +81,79 @@ function greeting() {
   return "Добрый вечер";
 }
 
+/** Живой обратный отсчёт до ближайшего события. */
+function useCountdown(target?: string): string {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!target) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [target]);
+  if (!target) return "";
+  const diff = new Date(target).getTime() - now;
+  if (diff <= 0) return "Начался";
+  const days = Math.floor(diff / 86_400_000);
+  const hours = Math.floor((diff % 86_400_000) / 3_600_000);
+  const minutes = Math.floor((diff % 3_600_000) / 60_000);
+  const seconds = Math.floor((diff % 60_000) / 1000);
+  if (days > 0) return `через ${days} д ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+  return `через ${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+}
+
+/** Круговой gauge процента побед с анимированной дугой. */
+function WinRateRing({ value }: { value: number }) {
+  const reduce = useReducedMotion();
+  const radius = 40;
+  const circumference = 2 * Math.PI * radius;
+  const progress = Math.min(100, Math.max(0, value));
+  return (
+    <div className="relative size-[104px] shrink-0">
+      <svg viewBox="0 0 100 100" className="size-full -rotate-90">
+        <circle cx="50" cy="50" r={radius} fill="none" stroke="hsl(212 24% 16%)" strokeWidth="7" />
+        <motion.circle
+          cx="50"
+          cy="50"
+          r={radius}
+          fill="none"
+          stroke="url(#ringIce)"
+          strokeWidth="7"
+          strokeLinecap="round"
+          strokeDasharray={circumference}
+          initial={{ strokeDashoffset: circumference }}
+          animate={{ strokeDashoffset: circumference - (circumference * progress) / 100 }}
+          transition={{ duration: reduce ? 0 : 1.1, ease: [0.16, 1, 0.3, 1], delay: 0.3 }}
+        />
+        <defs>
+          <linearGradient id="ringIce" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="hsl(199 100% 78%)" />
+            <stop offset="100%" stopColor="hsl(199 100% 55%)" />
+          </linearGradient>
+        </defs>
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="tabular text-ice text-[24px] font-bold leading-none">
+          <AnimatedNumber value={value} />
+          <span className="text-[13px]">%</span>
+        </span>
+        <span className="mt-0.5 text-[9px] uppercase tracking-[0.14em] text-ink-dim">побед</span>
+      </div>
+    </div>
+  );
+}
+
 export function DashboardPage() {
   const { me, isStaff } = useAuth();
+  const reduce = useReducedMotion();
   const { data, isLoading, isError } = useQuery({
     queryKey: ["dashboard"],
     queryFn: () => api<DashboardData>("/dashboard"),
   });
 
-  if (isLoading) return <PageSkeleton />;
+  // Хуки вызываются до любых условных выходов (правила хуков).
+  const nextMatch = data?.upcomingMatches[0];
+  const countdown = useCountdown(nextMatch?.startsAt);
 
-  if (isError || !data) {
+  if (isLoading) return <PageSkeleton />;  if (isError || !data) {
     return (
       <EmptyState
         icon={<Activity />}
@@ -118,69 +182,95 @@ export function DashboardPage() {
     winRate: data.completedMatches > 0 ? Math.round((data.wins / data.completedMatches) * 100) : 0,
   };
   const winRate = record.winRate;
-
   return (
     <div className="space-y-6">
+      {/* Hero: приветствие + gauge процента побед + отсчёт до ближайшего матча */}
       <Reveal>
-        <PageHeader
-          eyebrow={`Сезон ${data.season}`}
-          title={`${greeting()}, ${me?.user.firstName ?? "тренер"}`}
-          description={`Оперативная сводка клуба «${me?.club.name ?? "RINKLY"}»: состав, расписание, результаты и активность.`}
-          actions={
-            <>
-              <Badge variant="primary" dot>
-                {data.counts.upcomingTrainings} тренировок впереди
-              </Badge>
-              <Link
-                to="/schedule"
-                className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-              >
-                <CalendarDays className="size-4" />
-                Расписание
-              </Link>
-            </>
-          }
-        />
+        <section className="sheen card-glow relative overflow-hidden rounded-xl border border-border bg-card/70 p-5 sm:p-6">
+          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.18em] text-ink-dim">
+                Сезон {data.season}
+                <span className="h-px w-8 bg-primary/50" aria-hidden />
+                {me?.club.name}
+              </p>
+              <h1 className="mt-2 font-display text-[30px] font-bold leading-[1.05] tracking-tight sm:text-[38px]">
+                <span className="text-foreground">{greeting()}, </span>
+                <span className="text-ice">{me?.user.firstName ?? "тренер"}</span>
+              </h1>
+              <p className="mt-2 max-w-xl text-[12.5px] leading-relaxed text-ink-soft">
+                Оперативная сводка клуба «{me?.club.name ?? "RINKLY"}»: состав, расписание,
+                результаты и активность.
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Badge variant="primary" dot>
+                  {data.counts.upcomingTrainings} тренировок впереди
+                </Badge>
+                {nextMatch ? (
+                  <Badge variant={nextMatch.status === "LIVE" ? "warning" : "outline"} dot>
+                    {nextMatch.isHome ? "Дома" : "В гостях"} vs {nextMatch.opponent}
+                  </Badge>
+                ) : null}
+                <Link
+                  to="/schedule"
+                  className="btn-shine inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3.5 text-[13px] font-medium text-primary-foreground transition-transform hover:-translate-y-px hover:bg-primary/90"
+                >
+                  <CalendarDays className="size-4" />
+                  Расписание
+                </Link>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-5 self-start lg:self-auto">
+              <WinRateRing value={winRate} />
+              <div className="space-y-1.5">
+                <p className="text-[10px] uppercase tracking-[0.14em] text-ink-dim">Ближайший матч</p>
+                {nextMatch ? (
+                  <>
+                    <p className="font-display text-[16px] font-semibold leading-tight">
+                      vs {nextMatch.opponent}
+                    </p>
+                    <p className="tabular text-[13px] text-primary" aria-live="off">
+                      {countdown}
+                    </p>
+                    <p className="text-[10.5px] text-ink-dim">
+                      {humanDay(nextMatch.startsAt)} · {formatTime(nextMatch.startsAt)}
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-[12px] text-ink-dim">Нет запланированных матчей</p>
+                )}
+              </div>
+            </div>
+          </div>
+        </section>
       </Reveal>
 
       <Reveal delay={0.06}>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Link to="/players" className="group">
-            <StatCardLink
-              label="Игроки"
-              value={data.counts.players}
-              hint="в системе"
-              icon={<UserRound />}
-              accent="primary"
-            />
-          </Link>
-          <Link to="/teams" className="group">
-            <StatCardLink
-              label="Команды"
-              value={data.counts.teams}
-              hint="составов"
-              icon={<Users />}
-              accent="success"
-            />
-          </Link>
-          <Link to="/coaches" className="group">
-            <StatCardLink
-              label="Тренеры"
-              value={data.counts.coaches}
-              hint="в штабе"
-              icon={<ClipboardList />}
-              accent="warning"
-            />
-          </Link>
-          <Link to={isStaff ? "/attendance" : "/stats"} className="group">
-            <StatCardLink
-              label="Посещаемость"
-              value={`${data.attendanceRate}%`}
-              hint="средняя"
-              icon={<UserCheck />}
-              accent="primary"
-            />
-          </Link>
+          {[
+            { to: "/players", label: "Игроки", value: data.counts.players, hint: "в системе", icon: <UserRound />, accent: "primary" as const },
+            { to: "/teams", label: "Команды", value: data.counts.teams, hint: "составов", icon: <Users />, accent: "success" as const },
+            { to: "/coaches", label: "Тренеры", value: data.counts.coaches, hint: "в штабе", icon: <ClipboardList />, accent: "warning" as const },
+            { to: isStaff ? "/attendance" : "/stats", label: "Посещаемость", value: `${data.attendanceRate}%`, hint: "средняя", icon: <UserCheck />, accent: "primary" as const },
+          ].map((item, index) => (
+            <motion.div
+              key={item.label}
+              initial={reduce ? { opacity: 0 } : { opacity: 0, y: 16 }}
+              animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+              transition={{ duration: 0.45, delay: 0.06 + index * 0.06, ease: [0.16, 1, 0.3, 1] }}
+            >
+              <Link to={item.to} className="group block h-full">
+                <StatCardLink
+                  label={item.label}
+                  value={item.value}
+                  hint={item.hint}
+                  icon={item.icon}
+                  accent={item.accent}
+                />
+              </Link>
+            </motion.div>
+          ))}
         </div>
       </Reveal>
 
@@ -565,20 +655,22 @@ function StatCardLink({
         : "text-warning bg-warning/10 border-warning/20";
 
   return (
-    <Card className="h-full transition-colors group-hover:border-primary/25">
+    <Card className="card-lift h-full group-hover:border-primary/25">
       <CardContent className="flex items-start justify-between gap-3 p-4">
         <div className="space-y-2">
           <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-ink-dim">{label}</p>
           <div className="flex items-end gap-2">
             {typeof value === "number" ? (
-              <AnimatedNumber value={value} className="text-[26px] font-semibold leading-none" />
+              <AnimatedNumber value={value} className="text-ice text-[26px] font-semibold leading-none" />
             ) : (
-              <span className="tabular text-[26px] font-semibold leading-none">{value}</span>
+              <span className="text-ice tabular text-[26px] font-semibold leading-none">{value}</span>
             )}
             <span className="pb-0.5 text-[11px] text-ink-dim">{hint}</span>
           </div>
         </div>
-        <span className={`flex size-8 items-center justify-center rounded-md border [&_svg]:size-4 ${accentClass}`}>
+        <span
+          className={`flex size-8 items-center justify-center rounded-md border transition-transform duration-200 group-hover:scale-110 [&_svg]:size-4 ${accentClass}`}
+        >
           {icon}
         </span>
       </CardContent>
