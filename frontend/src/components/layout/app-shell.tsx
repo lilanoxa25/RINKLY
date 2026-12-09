@@ -15,6 +15,7 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Snowflake,
   Trophy,
   UserCheck,
   UserRound,
@@ -84,6 +85,7 @@ const NAV: NavGroup[] = [
     items: [
       { to: "/schedule", label: "Расписание", icon: CalendarDays },
       { to: "/matches", label: "Матчи", icon: Trophy },
+      { to: "/smart-ice", label: "SMART ICE", icon: Snowflake, roles: ["ADMIN", "COACH"] },
       { to: "/attendance", label: "Посещаемость", icon: UserCheck, roles: ["ADMIN", "COACH"] },
     ],
   },

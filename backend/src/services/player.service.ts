@@ -120,7 +120,7 @@ export async function getPlayer(clubId: string, playerId: string) {
       statistics: { orderBy: { createdAt: "desc" }, include: { match: true } },
       attendance: {
         orderBy: { training: { startsAt: "desc" } },
-        take: 15,
+        take: 60,
         include: {
           training: {
             select: { id: true, title: true, startsAt: true, teamId: true },

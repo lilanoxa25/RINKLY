@@ -127,7 +127,18 @@ export interface PlayerDetail extends PlayerListItem {
     plusMinus: number;
     iceTimeMinutes: number;
     createdAt: string;
-    match: { id: string; opponent: string; startsAt: string } | null;
+    match:
+      | {
+          id: string;
+          opponent: string;
+          startsAt: string;
+          isHome: boolean;
+          homeScore: number;
+          awayScore: number;
+          status: MatchStatus;
+          overtime?: boolean;
+        }
+      | null;
   }>;
   attendance: Array<{
     id: string;

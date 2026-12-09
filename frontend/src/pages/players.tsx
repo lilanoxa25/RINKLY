@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   Activity,
   ArrowDownUp,
+  Dna,
   Edit3,
   MoreHorizontal,
   Plus,
@@ -13,6 +14,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import { api, ApiError, buildQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -720,6 +722,11 @@ function PlayerProfileDialog({
                 </div>
                 <div className="ml-auto flex items-center gap-2">
                   <Badge variant={statusVariant(data.status)}>{STATUS_LABELS[data.status]}</Badge>
+                  <Button variant="secondary" size="sm" asChild>
+                    <Link to={`/players/${data.id}`}>
+                      <Dna /> DNA
+                    </Link>
+                  </Button>
                   {canEdit ? (
                     <Button variant="outline" size="sm" onClick={() => onEdit(data)}>
                       <Edit3 /> Изменить

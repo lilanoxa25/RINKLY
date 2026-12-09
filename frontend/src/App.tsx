@@ -11,8 +11,10 @@ import {
 } from "@/pages/auth";
 import { DashboardPage } from "@/pages/dashboard";
 import { PulsePage } from "@/pages/pulse";
+import { SmartIcePage } from "@/pages/smart-ice";
 import { TeamsPage } from "@/pages/teams";
 import { PlayersPage } from "@/pages/players";
+import { PlayerDnaPage } from "@/pages/player-dna";
 import { CoachesPage } from "@/pages/coaches";
 import { SchedulePage } from "@/pages/schedule";
 import { MatchesPage } from "@/pages/matches";
@@ -96,8 +98,10 @@ export default function App() {
       >
         <Route index element={<DashboardPage />} />
         <Route path="pulse" element={<PulsePage />} />
+        <Route path="smart-ice" element={<SmartIcePage />} />
         <Route path="teams" element={<TeamsPage />} />
         <Route path="players" element={<PlayersPage />} />
+        <Route path="players/:id" element={<PlayerDnaPage />} />
         <Route path="coaches" element={<CoachesPage />} />
         <Route path="schedule" element={<SchedulePage />} />
         <Route path="matches" element={<MatchesPage />} />
